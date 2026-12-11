@@ -43,7 +43,8 @@
 <body>
 <main id="app"><h1>hey chloe</h1></main>
 <script>
-  // The share lives after the # and never leaves the browser.
+  // The share lives after the # and never leaves the browser: its tag (hcf1, hcz1, hct1) and its code, one unbroken
+  // word. Links sent before 2026-12-11 had a colon after the tag, which still reads.
   const app = document.getElementById('app');
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
   function decode(code) {
@@ -56,14 +57,14 @@
     const bin = atob(b64 + '='.repeat((4 - b64.length % 4) % 4));
     return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
   }
-  // A share's text packed with DEFLATE (2026-11-27: links short enough to always arrive), after "#hcz1:".
+  // A share's text packed with DEFLATE (2026-11-27: links short enough to always arrive), after "#hcz1".
   async function unpack(code) {
     const b64 = code.replace(/-/g, '+').replace(/_/g, '/');
     const bin = atob(b64 + '='.repeat((4 - b64.length % 4) % 4));
     const stream = new Blob([Uint8Array.from(bin, (c) => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
     return new TextDecoder().decode(await new Response(stream).arrayBuffer());
   }
-  // Any other share (a template, a plan, a workout; 2026-11-13): its whole text, after "#hcz1:" (or "#hct1:" before it
+  // Any other share (a template, a plan, a workout; 2026-11-13): its whole text, after "#hcz1" (or "#hct1" before it
   // was packed). Shown as its lines.
   function showText(t) {
     const lines = t.replace(/\r\n?/g, '\n').split('\n').map((l) => l.trim());
@@ -85,9 +86,9 @@
     app.innerHTML = `<h1>${esc(name)}</h1><div class="meta">${esc(kind)}</div>${cards}<a class="open" href="heychloe://share${esc(location.hash)}">Open in hey chloe</a>`;
   }
   (async () => {
-  const m = /hcf1:([A-Za-z0-9_-]+)/.exec(location.hash);
-  const t = /hct1:([A-Za-z0-9_-]+)/.exec(location.hash);
-  const z = /hcz1:([A-Za-z0-9_-]+)/.exec(location.hash);
+  const m = /hcf1:?([A-Za-z0-9_-]+)/.exec(location.hash);
+  const t = /hct1:?([A-Za-z0-9_-]+)/.exec(location.hash);
+  const z = /hcz1:?([A-Za-z0-9_-]+)/.exec(location.hash);
   let share = null;
   try { share = m && decode(m[1]); } catch (e) { share = null; }
   let shared = null;
@@ -95,7 +96,9 @@
   if (shared) {
     showText(shared);
   } else if (!share || share.v !== 1) {
-    app.innerHTML = '<h1>hey chloe</h1>';
+    // A share's tag with nothing after it: the link lost its share on the way here.
+    const cut = /^#hc[a-z]?1:?$/.test(location.hash);
+    app.innerHTML = '<h1>hey chloe</h1>' + (cut ? '<div class="meta">This link arrived without its share. Ask for it again.</div>' : '');
   } else {
     const r1 = (v) => Math.round(v * 10) / 10;
     const vals = (p, k) => [k != null ? Math.round(k) + ' kcal' : null, r1(p) + ' g protein'].filter(Boolean).join(' · ');
